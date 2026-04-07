@@ -437,7 +437,7 @@ async def fulfill_purchase(
 
         # Extract subid from Redis cache (saved when purchase was created)
         try:
-            from app.database.cache import cache
+            from app.utils.cache import cache
 
             _cached_subid = await cache.get(f'subid:purchase:{purchase.token}')
             if _cached_subid:
