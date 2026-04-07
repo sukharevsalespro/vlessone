@@ -3427,18 +3427,3 @@ class YandexClientIdMap(Base):
     created_at = Column(AwareDateTime(), server_default=func.now())
     updated_at = Column(AwareDateTime(), server_default=func.now(), onupdate=func.now())
     user = relationship('User', foreign_keys=[user_id])
-
-
-class YandexClientIdMap(Base):
-    __tablename__ = 'yandex_client_id_map'
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), unique=True, nullable=False)
-    yandex_cid = Column(String(128), nullable=False)
-    source = Column(String(10), nullable=False, default='web')
-    counter_id = Column(String(32), nullable=True)
-    registration_sent = Column(Boolean, default=False, nullable=False)
-    trial_sent = Column(Boolean, default=False, nullable=False)
-    subid = Column(String(255), nullable=True)
-    created_at = Column(AwareDateTime(), server_default=func.now())
-    updated_at = Column(AwareDateTime(), server_default=func.now(), onupdate=func.now())
-    user = relationship('User', foreign_keys=[user_id])
