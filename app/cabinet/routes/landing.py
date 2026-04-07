@@ -543,7 +543,6 @@ async def get_landing_config(
         meta_description=resolve_locale_text(landing.meta_description, lang) or None,
         discount=discount,
         background_config=landing.background_config,
-
         analytics_view_enabled=getattr(landing, 'analytics_view_enabled', False) or False,
         analytics_view_goal=getattr(landing, 'analytics_view_goal', None),
         analytics_click_enabled=getattr(landing, 'analytics_click_enabled', False) or False,
