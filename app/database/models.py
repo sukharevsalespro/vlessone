@@ -3308,6 +3308,7 @@ class GuestPurchase(Base):
     is_gift = Column(Boolean, nullable=False, default=False)
     source = Column(String(20), nullable=False, default='landing', server_default='landing')  # 'landing' or 'cabinet'
     buyer_user_id = Column(Integer, ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    subid = Column(String(255), nullable=True)
     gift_recipient_type = Column(String(20), nullable=True)
     gift_recipient_value = Column(String(255), nullable=True)
     gift_message = Column(Text, nullable=True)
