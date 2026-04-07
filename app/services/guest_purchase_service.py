@@ -138,6 +138,7 @@ async def create_purchase(
     gift_recipient_type: str | None = None,
     gift_recipient_value: str | None = None,
     gift_message: str | None = None,
+    subid: str | None = None,
     source: str = 'landing',
     buyer_user_id: int | None = None,
     commit: bool = True,
@@ -146,6 +147,7 @@ async def create_purchase(
     purchase = await create_guest_purchase(
         db,
         commit=commit,
+        subid=subid,
         landing_id=landing.id if landing else None,
         tariff_id=tariff.id,
         period_days=period_days,
