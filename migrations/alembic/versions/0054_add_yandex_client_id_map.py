@@ -49,7 +49,18 @@ def upgrade() -> None:
     if not result.scalar():
         op.add_column('guest_purchases', sa.Column('yandex_cid', sa.String(128), nullable=True))
 
+    # Add subid column to guest_purchases if not present
+    result = conn.execute(
+        sa.text(
+            'SELECT EXISTS (SELECT 1 FROM information_schema.columns '
+            "WHERE table_name = 'guest_purchases' AND column_name = 'subid')"
+        )
+    )
+    if not result.scalar():
+        op.add_column('guest_purchases', sa.Column('subid', sa.String(255), nullable=True))
+
 
 def downgrade() -> None:
+    op.drop_column('guest_purchases', 'subid')
     op.drop_column('guest_purchases', 'yandex_cid')
     op.drop_table('yandex_client_id_map')
