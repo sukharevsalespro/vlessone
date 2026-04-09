@@ -106,6 +106,7 @@ class LandingConfigResponse(BaseModel):
     analytics_click_goal: str | None = None
     sticky_pay_button: bool = False
 
+
 _EMAIL_RE = re.compile(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$')
 _TELEGRAM_RE = re.compile(r'^@?[a-zA-Z][a-zA-Z0-9_]{4,31}$')
 
@@ -543,12 +544,12 @@ async def get_landing_config(
         meta_description=resolve_locale_text(landing.meta_description, lang) or None,
         discount=discount,
         background_config=landing.background_config,
-
         analytics_view_enabled=getattr(landing, 'analytics_view_enabled', False) or False,
         analytics_view_goal=getattr(landing, 'analytics_view_goal', None),
         analytics_click_enabled=getattr(landing, 'analytics_click_enabled', False) or False,
         analytics_click_goal=getattr(landing, 'analytics_click_goal', None),
-        sticky_pay_button=getattr(landing, 'sticky_pay_button', False) or False,    )
+        sticky_pay_button=getattr(landing, 'sticky_pay_button', False) or False,
+    )
 
 
 @router.post('/{slug}/purchase', response_model=PurchaseResponse)

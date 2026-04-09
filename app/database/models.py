@@ -3267,7 +3267,7 @@ class LandingPage(Base):
     analytics_view_goal = Column(String(100), nullable=True)
     analytics_click_enabled = Column(Boolean, nullable=True, default=False)
     analytics_click_goal = Column(String(100), nullable=True)
-    sticky_pay_button = Column(Boolean, default=False, server_default="false")
+    sticky_pay_button = Column(Boolean, default=False, server_default='false')
     created_at = Column(AwareDateTime(), server_default=func.now())
     updated_at = Column(AwareDateTime(), server_default=func.now(), onupdate=func.now())
 
@@ -3413,6 +3413,7 @@ class NewsTag(Base):
 
     def __repr__(self) -> str:
         return f"<NewsTag id={self.id} name='{self.name}'>"
+
 
 class YandexClientIdMap(Base):
     __tablename__ = 'yandex_client_id_map'
