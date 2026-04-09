@@ -205,6 +205,11 @@ class LandingCreateRequest(BaseModel):
     discount_ends_at: datetime | None = None
     discount_badge_text: dict[str, str] | None = None
     background_config: dict | None = None
+    analytics_view_enabled: bool = False
+    analytics_view_goal: str | None = None
+    analytics_click_enabled: bool = False
+    analytics_click_goal: str | None = None
+    sticky_pay_button: bool = False
 
     @field_validator('background_config')
     @classmethod
@@ -314,6 +319,11 @@ class LandingUpdateRequest(BaseModel):
     discount_ends_at: datetime | None = None
     discount_badge_text: dict[str, str] | None = None
     background_config: dict | None = None
+    analytics_view_enabled: bool | None = None
+    analytics_view_goal: str | None = None
+    analytics_click_enabled: bool | None = None
+    analytics_click_goal: str | None = None
+    sticky_pay_button: bool | None = None
 
     @field_validator('background_config')
     @classmethod
@@ -461,6 +471,11 @@ class LandingDetailResponse(BaseModel):
     discount_ends_at: datetime | None = None
     discount_badge_text: dict[str, str] | None = None
     background_config: dict | None = None
+    analytics_view_enabled: bool = False
+    analytics_view_goal: str | None = None
+    analytics_click_enabled: bool = False
+    analytics_click_goal: str | None = None
+    sticky_pay_button: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -527,6 +542,7 @@ class LandingPurchaseItem(BaseModel):
     currency: str
     payment_method: str | None = None
     status: str
+    referrer: str | None = None
     created_at: datetime | None = None
     paid_at: datetime | None = None
 
@@ -790,6 +806,7 @@ _STATS_PERIOD_DAYS = 30
 @router.get('/{landing_id}/stats', response_model=LandingStatsResponse)
 async def get_landing_stats(
     landing_id: int,
+    tz: str = Query(default='UTC', max_length=50),
     admin: User = Depends(require_permission('landings:read')),
     db: AsyncSession = Depends(get_cabinet_db),
 ) -> LandingStatsResponse:
@@ -825,9 +842,17 @@ async def get_landing_stats(
     conversion_rate = round(total_successful / total_created * 100, 1) if total_created > 0 else 0.0
 
     # -- Daily stats for last N days --
+    # Validate timezone from browser
+    import zoneinfo
+
+    try:
+        tz_info = zoneinfo.ZoneInfo(tz)
+    except (zoneinfo.ZoneInfoNotFoundError, KeyError):
+        tz_info = zoneinfo.ZoneInfo('UTC')
+        tz = 'UTC'
     now = datetime.now(UTC)
     cutoff = now - timedelta(days=_STATS_PERIOD_DAYS)
-    day_at_utc = func.date(func.timezone('UTC', GuestPurchase.paid_at))
+    day_at_utc = func.date(func.timezone(tz, GuestPurchase.paid_at))
     daily_result = await db.execute(
         select(
             day_at_utc.label('day'),
@@ -846,7 +871,7 @@ async def get_landing_stats(
     daily_rows = {str(r.day): r for r in daily_result.all()}
 
     # Created per day (all statuses, by created_at)
-    day_created_utc = func.date(func.timezone('UTC', GuestPurchase.created_at))
+    day_created_utc = func.date(func.timezone(tz, GuestPurchase.created_at))
     created_result = await db.execute(
         select(
             day_created_utc.label('day'),
@@ -862,7 +887,7 @@ async def get_landing_stats(
     created_rows = {str(r.day): r.created for r in created_result.all()}
 
     # Fill missing days with zeros
-    today = now.date()
+    today = now.astimezone(tz_info).date()
     daily_stats: list[LandingDailyStat] = []
     for i in range(_STATS_PERIOD_DAYS, -1, -1):
         day = today - timedelta(days=i)
@@ -979,6 +1004,7 @@ async def get_landing_purchases(
             GuestPurchase.currency,
             GuestPurchase.payment_method,
             GuestPurchase.status,
+            GuestPurchase.referrer,
             GuestPurchase.created_at,
             GuestPurchase.paid_at,
         )
@@ -1004,6 +1030,7 @@ async def get_landing_purchases(
             currency=row.currency,
             payment_method=row.payment_method,
             status=row.status,
+            referrer=row.referrer,
             created_at=row.created_at,
             paid_at=row.paid_at,
         )
@@ -1068,6 +1095,11 @@ def _landing_to_detail(landing: LandingPage) -> LandingDetailResponse:
         discount_ends_at=landing.discount_ends_at,
         discount_badge_text=landing.discount_badge_text,
         background_config=landing.background_config,
+        analytics_view_enabled=getattr(landing, 'analytics_view_enabled', False),
+        analytics_view_goal=getattr(landing, 'analytics_view_goal', None),
+        analytics_click_enabled=getattr(landing, 'analytics_click_enabled', False),
+        analytics_click_goal=getattr(landing, 'analytics_click_goal', None),
+        sticky_pay_button=getattr(landing, 'sticky_pay_button', False),
         created_at=landing.created_at,
         updated_at=landing.updated_at,
     )

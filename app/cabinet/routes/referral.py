@@ -91,6 +91,14 @@ async def get_referral_info(
     referral_entitlement = max(0, total_earnings - withdrawn - pending)
     available_balance = min(user.balance_kopeks, referral_entitlement)
 
+    # Auto-generate referral code if missing
+    if not user.referral_code:
+        from app.database.crud.user import create_unique_referral_code
+
+        user.referral_code = await create_unique_referral_code(db)
+        await db.commit()
+        await db.refresh(user)
+
     # Build referral links
     referral_link = (settings.get_cabinet_referral_link(user.referral_code) or '') if user.referral_code else ''
     bot_referral_link = settings.get_bot_referral_link(user.referral_code) if user.referral_code else ''
