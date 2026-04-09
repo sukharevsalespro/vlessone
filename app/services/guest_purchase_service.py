@@ -139,6 +139,8 @@ async def create_purchase(
     gift_recipient_value: str | None = None,
     gift_message: str | None = None,
     source: str = 'landing',
+    subid: str | None = None,
+    referrer: str | None = None,
     buyer_user_id: int | None = None,
     commit: bool = True,
 ) -> GuestPurchase:
@@ -146,6 +148,8 @@ async def create_purchase(
     purchase = await create_guest_purchase(
         db,
         commit=commit,
+        subid=subid,
+        referrer=referrer,
         landing_id=landing.id if landing else None,
         tariff_id=tariff.id,
         period_days=period_days,
@@ -432,6 +436,18 @@ async def fulfill_purchase(
         purchase.status = GuestPurchaseStatus.DELIVERED.value
         purchase.user_id = user.id
         purchase.delivered_at = datetime.now(UTC)
+
+        # Extract subid from Redis cache (saved when purchase was created)
+        try:
+            from app.utils.cache import cache
+            _cached_subid = await cache.get(f'subid:purchase:{purchase.token}')
+            if _cached_subid:
+                purchase.subid = _cached_subid if isinstance(_cached_subid, str) else _cached_subid.decode()
+                # Also save to yandex_client_id_map for future use
+                from app.database.crud.yandex_client_id import upsert_subid
+                await upsert_subid(db, user.id, purchase.subid, source='landing')
+        except Exception:
+            pass
         if recipient_type == 'email' and not purchase.is_gift and is_new_account:
             purchase.auto_login_token = create_auto_login_token(user.id)
 
@@ -454,6 +470,54 @@ async def fulfill_purchase(
             )
         except Exception:
             logger.exception('Failed to create transaction for guest purchase', purchase_id=purchase.id)
+
+
+        # Save Yandex CID from Redis to DB (so on_registration/on_purchase can find it)
+        try:
+            from app.utils.cache import cache
+            from app.services import yandex_offline_conv_service as yandex_conv
+            _cached_cid = await cache.get(f'yacid:purchase:{purchase.token}')
+            if _cached_cid:
+                await yandex_conv.store_cid(db, user.id, _cached_cid, source='landing')
+                logger.debug('Saved CID from Redis to DB', user_id=user.id)
+        except Exception:
+            logger.debug('Failed to save CID from Redis')
+
+        # Yandex offline conversions: fire registration event for new accounts
+        if is_new_account:
+            try:
+                from app.services import yandex_offline_conv_service as yandex_conv
+                await yandex_conv.on_registration(db, user.id)
+            except Exception:
+                logger.debug("Yandex offline conv registration hook error")
+
+            # S2S postback on registration
+            try:
+                from app.services.s2s_postback_service import send_postback
+                from app.database.crud.yandex_client_id import get_subid
+                _subid = purchase.subid or await get_subid(db, user.id)
+                if _subid:
+                    await send_postback('registration', _subid, user_id=user.id)
+            except Exception:
+                logger.debug("S2S postback registration hook error")
+
+
+        # Yandex offline conversions: fire ecommerce purchase event
+        try:
+            from app.services import yandex_offline_conv_service as yandex_conv
+            await yandex_conv.on_purchase(db, user.id, purchase.amount_kopeks)
+        except Exception:
+            logger.debug("Yandex offline conv purchase hook error")
+
+        # S2S postback on purchase
+        try:
+            from app.services.s2s_postback_service import send_postback
+            from app.database.crud.yandex_client_id import get_subid
+            _subid = purchase.subid or await get_subid(db, user.id)
+            if _subid:
+                await send_postback('purchase', _subid, amount=purchase.amount_kopeks / 100, user_id=user.id)
+        except Exception:
+            logger.debug("S2S postback purchase hook error")
 
         try:
             await send_guest_notification(

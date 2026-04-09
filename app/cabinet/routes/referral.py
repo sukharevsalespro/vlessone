@@ -94,7 +94,6 @@ async def get_referral_info(
     # Auto-generate referral code if missing
     if not user.referral_code:
         from app.database.crud.user import create_unique_referral_code
-
         user.referral_code = await create_unique_referral_code(db)
         await db.commit()
         await db.refresh(user)

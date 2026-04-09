@@ -844,7 +844,6 @@ async def get_landing_stats(
     # -- Daily stats for last N days --
     # Validate timezone from browser
     import zoneinfo
-
     try:
         tz_info = zoneinfo.ZoneInfo(tz)
     except (zoneinfo.ZoneInfoNotFoundError, KeyError):
@@ -1095,11 +1094,11 @@ def _landing_to_detail(landing: LandingPage) -> LandingDetailResponse:
         discount_ends_at=landing.discount_ends_at,
         discount_badge_text=landing.discount_badge_text,
         background_config=landing.background_config,
-        analytics_view_enabled=getattr(landing, 'analytics_view_enabled', False),
-        analytics_view_goal=getattr(landing, 'analytics_view_goal', None),
-        analytics_click_enabled=getattr(landing, 'analytics_click_enabled', False),
-        analytics_click_goal=getattr(landing, 'analytics_click_goal', None),
-        sticky_pay_button=getattr(landing, 'sticky_pay_button', False),
+        analytics_view_enabled=getattr(landing, "analytics_view_enabled", False),
+        analytics_view_goal=getattr(landing, "analytics_view_goal", None),
+        analytics_click_enabled=getattr(landing, "analytics_click_enabled", False),
+        analytics_click_goal=getattr(landing, "analytics_click_goal", None),
+        sticky_pay_button=getattr(landing, "sticky_pay_button", False),
         created_at=landing.created_at,
         updated_at=landing.updated_at,
     )
