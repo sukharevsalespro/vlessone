@@ -3424,7 +3424,6 @@ class YandexClientIdMap(Base):
     registration_sent = Column(Boolean, default=False, nullable=False)
     trial_sent = Column(Boolean, default=False, nullable=False)
     subid = Column(String(255), nullable=True)
-    subid = Column(String(255), nullable=True)
     created_at = Column(AwareDateTime(), server_default=func.now())
     updated_at = Column(AwareDateTime(), server_default=func.now(), onupdate=func.now())
     user = relationship('User', foreign_keys=[user_id])

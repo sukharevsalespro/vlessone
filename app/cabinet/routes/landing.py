@@ -719,13 +719,6 @@ async def create_landing_purchase(
         except Exception:
             pass
 
-    # Persist subid in cache for S2S postback
-    if body.subid:
-        try:
-            await cache.set(f'subid:purchase:{purchase.token}', body.subid, expire=86400)
-        except Exception:
-            pass
-
     return PurchaseResponse(
         purchase_token=purchase.token,
         payment_url=payment_url,
