@@ -104,7 +104,7 @@ async def _try_store_yandex_cid(db: AsyncSession, user_id: int, yandex_cid: str 
         await yandex_conv.store_cid(db, user_id, yandex_cid, source='cabinet')
         await db.commit()
     except Exception:
-        pass
+        await db.rollback()
 
 
 router = APIRouter(prefix='/auth', tags=['Cabinet Auth'])

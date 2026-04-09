@@ -480,6 +480,7 @@ async def fulfill_purchase(
             _cached_cid = await cache.get(f'yacid:purchase:{purchase.token}')
             if _cached_cid:
                 await yandex_conv.store_cid(db, user.id, _cached_cid, source='landing')
+                await db.commit()
                 logger.debug('Saved CID from Redis to DB', user_id=user.id)
         except Exception:
             logger.debug('Failed to save CID from Redis')
