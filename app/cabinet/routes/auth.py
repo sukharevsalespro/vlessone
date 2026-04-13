@@ -93,6 +93,20 @@ from ..services.email_template_overrides import get_rendered_override
 
 logger = structlog.get_logger(__name__)
 
+
+async def _try_store_yandex_cid(db: AsyncSession, user_id: int, yandex_cid: str | None) -> None:
+    """Store Yandex ClientID if provided. Best-effort, never fails."""
+    if not yandex_cid:
+        return
+    try:
+        from app.services import yandex_offline_conv_service as yandex_conv
+
+        await yandex_conv.store_cid(db, user_id, yandex_cid, source='cabinet')
+        await db.commit()
+    except Exception:
+        await db.rollback()
+
+
 router = APIRouter(prefix='/auth', tags=['Cabinet Auth'])
 
 
@@ -115,7 +129,7 @@ def _user_to_response(user: User) -> UserResponse:
     )
 
 
-async def _create_auth_response(user: User, db: AsyncSession) -> AuthResponse:
+async def _create_auth_response(user: User, db: AsyncSession, yandex_cid: str | None = None) -> AuthResponse:
     """Create full auth response with tokens and RBAC permissions."""
     user_permissions, user_role_names, user_role_level = await UserRoleCRUD.get_user_permissions(db, user.id)
 
@@ -128,6 +142,9 @@ async def _create_auth_response(user: User, db: AsyncSession) -> AuthResponse:
     )
     refresh_token = create_refresh_token(user.id)
     expires_in = settings.get_cabinet_access_token_expire_minutes() * 60
+
+    # Store Yandex CID if provided
+    await _try_store_yandex_cid(db, user.id, yandex_cid)
 
     return AuthResponse(
         access_token=access_token,
@@ -567,7 +584,7 @@ async def auth_telegram(
     user.cabinet_last_login = datetime.now(UTC)
     await db.commit()
 
-    response = await _create_auth_response(user, db)
+    response = await _create_auth_response(user, db, yandex_cid=getattr(request, 'yandex_cid', None))
 
     # Store refresh token
     await _store_refresh_token(db, user.id, response.refresh_token)
@@ -676,7 +693,7 @@ async def auth_telegram_widget(
     user.cabinet_last_login = datetime.now(UTC)
     await db.commit()
 
-    response = await _create_auth_response(user, db)
+    response = await _create_auth_response(user, db, yandex_cid=getattr(request, 'yandex_cid', None))
     await _store_refresh_token(db, user.id, response.refresh_token)
 
     # Process referral code (only for new users — existing users cannot be assigned a referrer)
@@ -823,7 +840,7 @@ async def auth_telegram_oidc(
     user.cabinet_last_login = datetime.now(UTC)
     await db.commit()
 
-    response = await _create_auth_response(user, db)
+    response = await _create_auth_response(user, db, yandex_cid=getattr(request, 'yandex_cid', None))
     await _store_refresh_token(db, user.id, response.refresh_token)
 
     # Process referral code (only for new users — existing users cannot be assigned a referrer)
@@ -1185,7 +1202,7 @@ async def verify_email(
     await _sync_subscription_from_panel_by_email(db, user)
 
     # Return auth tokens so user is logged in after verification
-    response = await _create_auth_response(user, db)
+    response = await _create_auth_response(user, db, yandex_cid=getattr(request, 'yandex_cid', None))
     await _store_refresh_token(db, user.id, response.refresh_token)
 
     # Process campaign bonus (prefer request param, fallback to saved slug from registration)
@@ -1346,7 +1363,7 @@ async def login_email(
     user.cabinet_last_login = datetime.now(UTC)
     await db.commit()
 
-    response = await _create_auth_response(user, db)
+    response = await _create_auth_response(user, db, yandex_cid=getattr(request, 'yandex_cid', None))
     await _store_refresh_token(db, user.id, response.refresh_token)
 
     # Process campaign bonus
@@ -1492,7 +1509,7 @@ async def auto_login(
             detail='Account is deactivated',
         )
 
-    response = await _create_auth_response(user, db)
+    response = await _create_auth_response(user, db, yandex_cid=getattr(request, 'yandex_cid', None))
     await _store_refresh_token(db, user.id, response.refresh_token)
     user.cabinet_last_login = datetime.now(UTC)
     await db.commit()
@@ -1981,7 +1998,7 @@ async def poll_deep_link_token(
     user.cabinet_last_login = datetime.now(UTC)
     await db.commit()
 
-    response = await _create_auth_response(user, db)
+    response = await _create_auth_response(user, db, yandex_cid=getattr(request, 'yandex_cid', None))
     await _store_refresh_token(db, user.id, response.refresh_token, device_info='deep_link')
 
     # Deep link auth is always for existing users — referral code not applicable

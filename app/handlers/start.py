@@ -675,6 +675,44 @@ async def cmd_start(message: types.Message, state: FSMContext, db: AsyncSession,
             await state.update_data(pending_gift_token=gift_token)
             start_parameter = None  # Don't treat as campaign or referral
 
+    # Handle Yandex CID: /start ym_{cid}
+    if start_parameter and start_parameter.startswith('ym_'):
+        _ym_cid = start_parameter[3:]
+        if _ym_cid and len(_ym_cid) <= 64 and _ym_cid.isascii():
+            try:
+                user_for_cid = db_user or await get_user_by_telegram_id(db, message.from_user.id)
+                if user_for_cid:
+                    from app.database.crud.yandex_client_id import upsert_cid
+
+                    await upsert_cid(
+                        db,
+                        user_for_cid.id,
+                        _ym_cid,
+                        source='bot',
+                        counter_id=settings.YANDEX_OFFLINE_CONV_COUNTER_ID or None,
+                    )
+                    await db.commit()
+                    logger.info('Yandex CID stored from /start', cid=_ym_cid, user_id=user_for_cid.id)
+            except Exception:
+                pass
+            start_parameter = None
+
+    # Handle subid tracking: /start subid_{value}
+    if start_parameter and start_parameter.startswith('subid_'):
+        _subid_value = start_parameter[6:]  # Strip "subid_" prefix
+        if _subid_value and len(_subid_value) <= 128 and _subid_value.isascii():
+            try:
+                user_for_subid = db_user or await get_user_by_telegram_id(db, message.from_user.id)
+                if user_for_subid:
+                    from app.database.crud.yandex_client_id import upsert_subid
+
+                    await upsert_subid(db, user_for_subid.id, _subid_value, source='bot')
+                    await db.commit()
+                    logger.info('Subid stored from /start', subid=_subid_value, user_id=user_for_subid.id)
+            except Exception:
+                pass
+            start_parameter = None  # Don't treat as campaign or referral
+
     # Handle web auth deep links: /start webauth_{token}
     if start_parameter and start_parameter.startswith('webauth_'):
         web_auth_token = start_parameter.removeprefix('webauth_')
